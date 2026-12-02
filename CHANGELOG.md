@@ -6,6 +6,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+- `Coin::Allocation#price` now applies `rounding_policy` to the exact quotient.
+  It previously divided Integer by Integer, which floored before the policy ran,
+  so `:round`, `:ceil` and `:bankers` were no-ops whenever the division was
+  inexact. **Behaviour change: results differ for inexact divisions** (for
+  example `Coin.value(10_000, 'USD').allocate(per: 6, rounding_policy: :ceil).price(qty: 2)`
+  is now $33.34, not $33.33, and `price(qty: 1)` now equals `value`). Exact
+  divisions and `:floor` are unchanged. Downstream callers (e.g. billing) that
+  priced inexact quantities may see different totals. Computed with `Rational`,
+  so `:bankers` ties are exact.
+
 ## [0.5.0] - 2026-08-22
 
 ### Changed

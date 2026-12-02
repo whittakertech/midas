@@ -83,7 +83,9 @@ class WhittakerTech::Midas::Coin::Allocation
 
   # Returns the total price for a given quantity of units.
   #
-  # Uses `(total_minor * qty) / divisor` rounded via `#rounding_policy`.
+  # Uses `(total_minor * qty) / divisor`, computed as an exact Rational and
+  # then rounded via `#rounding_policy` (so the policy applies to inexact
+  # divisions instead of an integer floor running first).
   # Equivalent to `qty` units at the per-unit rate, but computed from the
   # original total to minimise accumulated rounding error.
   #
@@ -98,7 +100,7 @@ class WhittakerTech::Midas::Coin::Allocation
     raise ArgumentError unless qty.is_a?(Numeric) && qty >= 0
 
     WhittakerTech::Midas::Coin.value(
-      round((coin.currency_minor * qty) / divisor),
+      round(Rational(coin.currency_minor) * qty.to_r / divisor.to_r),
       coin.currency_code
     ).freeze
   end

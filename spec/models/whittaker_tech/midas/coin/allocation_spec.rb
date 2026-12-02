@@ -104,6 +104,65 @@ RSpec.describe WhittakerTech::Midas::Coin::Allocation do
       expect(per_unit * 10).to eq(3_360)
       expect(total).to eq(3_359)
     end
+
+    describe 'rounding policy on inexact division' do
+      let(:bulk) { WhittakerTech::Midas::Coin.value(10_000, 'USD') }
+
+      it 'honors :ceil (the documented 10_000 per 6 example)' do
+        allocator = described_class.new(coin: bulk, divisor: 6, rounding_policy: :ceil)
+
+        expect(allocator.price(qty: 2).currency_minor).to eq(3_334)
+      end
+
+      it 'honors :round, :floor and :bankers' do
+        results = %i[round floor bankers].index_with do |policy|
+          described_class.new(coin: bulk, divisor: 6, rounding_policy: policy).price(qty: 2).currency_minor
+        end
+
+        expect(results).to eq(round: 3_333, floor: 3_333, bankers: 3_333)
+      end
+
+      WhittakerTech::Midas::ROUNDING_POLICIES.each_key do |policy|
+        it "price(qty: 1) equals value for a non-evenly-divisible coin under #{policy}" do
+          allocator = described_class.new(coin:, divisor: 10, rounding_policy: policy)
+
+          expect(allocator.price(qty: 1)).to eq(allocator.value)
+        end
+      end
+
+      it 'rounds the :round case 335.9 up to 336' do
+        allocator = described_class.new(coin:, divisor: 10, rounding_policy: :round)
+
+        expect(allocator.price(qty: 1).currency_minor).to eq(336)
+      end
+
+      it 'breaks :bankers ties to even' do
+        five = WhittakerTech::Midas::Coin.value(5, 'USD')
+        seven = WhittakerTech::Midas::Coin.value(7, 'USD')
+        banker = ->(c) { described_class.new(coin: c, divisor: 2, rounding_policy: :bankers).price(qty: 1) }
+
+        expect([banker.call(five).currency_minor, banker.call(seven).currency_minor]).to eq([2, 4])
+      end
+
+      it 'prices quantity 0 at 0' do
+        allocator = described_class.new(coin: bulk, divisor: 6, rounding_policy: :ceil)
+
+        expect(allocator.price(qty: 0).currency_minor).to eq(0)
+      end
+
+      it 'accepts Float and Rational quantities and Float divisors' do
+        allocator = described_class.new(coin: bulk, divisor: 2.5, rounding_policy: :round)
+
+        expect([allocator.price(qty: 1.5).currency_minor, allocator.price(qty: Rational(1, 2)).currency_minor])
+          .to eq([6_000, 2_000])
+      end
+
+      it 'returns a frozen Coin' do
+        allocator = described_class.new(coin: bulk, divisor: 6, rounding_policy: :ceil)
+
+        expect(allocator.price(qty: 2)).to be_frozen
+      end
+    end
   end
 
   describe '#inspect' do
