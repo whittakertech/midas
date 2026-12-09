@@ -18,7 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   is now $33.34, not $33.33, and `price(qty: 1)` now equals `value`). Exact
   divisions and `:floor` are unchanged. Downstream callers (e.g. billing) that
   priced inexact quantities may see different totals. Computed with `Rational`,
-  so `:bankers` ties are exact.
+  so `:bankers` ties are exact. Float `qty`/divisors are converted via their
+  decimal string (`0.1` is one tenth), so `:floor`/`:ceil` do not tip over a
+  boundary on binary-float error.
 
 ## [0.5.0] - 2026-08-22
 

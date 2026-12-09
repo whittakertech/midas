@@ -83,7 +83,9 @@ class WhittakerTech::Midas::Coin::Allocation
 
   # Returns the total price for a given quantity of units.
   #
-  # Uses `(total_minor * qty) / divisor`, computed as an exact Rational and
+  # Uses `(total_minor * qty) / divisor`, computed as an exact Rational (Float
+  # inputs are read as their decimal value, so `0.1` is one tenth, not its
+  # binary approximation) and
   # then rounded via `#rounding_policy` (so the policy applies to inexact
   # divisions instead of an integer floor running first).
   # Equivalent to `qty` units at the per-unit rate, but computed from the
@@ -100,7 +102,7 @@ class WhittakerTech::Midas::Coin::Allocation
     raise ArgumentError unless qty.is_a?(Numeric) && qty >= 0
 
     WhittakerTech::Midas::Coin.value(
-      round(Rational(coin.currency_minor) * qty.to_r / divisor.to_r),
+      round(Rational(coin.currency_minor) * exact(qty) / exact(divisor)),
       coin.currency_code
     ).freeze
   end
@@ -112,6 +114,16 @@ class WhittakerTech::Midas::Coin::Allocation
   end
 
   private
+
+  # Converts a Numeric to an exact Rational. Floats go through their shortest
+  # decimal string (`0.1` => 1/10) rather than `Float#to_r`, which is the exact
+  # binary expansion and mis-rounds decimal inputs such as 0.1 or 0.07.
+  # NaN and Infinity raise FloatDomainError.
+  # @param number [Numeric]
+  # @return [Rational]
+  def exact(number)
+    number.is_a?(Float) ? BigDecimal(number.to_s).to_r : number.to_r
+  end
 
   # Applies the configured `#rounding_policy` to a raw Numeric amount and
   # returns an Integer suitable for Coin construction.

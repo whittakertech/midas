@@ -157,6 +157,29 @@ RSpec.describe WhittakerTech::Midas::Coin::Allocation do
           .to eq([6_000, 2_000])
       end
 
+      describe 'with decimal Float inputs' do
+        # Float#to_r is the exact binary expansion (0.1 is slightly above 1/10),
+        # which would tip these exact decimal results across a rounding boundary.
+        def price(minor, policy, divisor: 1, qty: 1)
+          coin = WhittakerTech::Midas::Coin.value(minor, 'USD')
+          described_class.new(coin:, divisor:, rounding_policy: policy).price(qty:).currency_minor
+        end
+
+        WhittakerTech::Midas::ROUNDING_POLICIES.each_key do |policy|
+          it "prices 10_000 per 0.1 as exactly 100_000 under #{policy}" do
+            expect(price(10_000, policy, divisor: 0.1)).to eq(100_000)
+          end
+
+          it "prices 1_000 * 0.07 as exactly 70 under #{policy}" do
+            expect(price(1_000, policy, qty: 0.07)).to eq(70)
+          end
+        end
+
+        it 'accepts a Float divisor and Float quantity together' do
+          expect(price(10_000, :ceil, divisor: 0.1, qty: 0.07)).to eq(7_000)
+        end
+      end
+
       it 'returns a frozen Coin' do
         allocator = described_class.new(coin: bulk, divisor: 6, rounding_policy: :ceil)
 
