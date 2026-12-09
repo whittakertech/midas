@@ -77,7 +77,10 @@ class WhittakerTech::Midas::Coin::Allocation
   # The result is still a `Coin` — payable money representing a single unit.
   #
   # @return [Coin]
+  # @raise [FloatDomainError] if the divisor is Infinity (dividing by Infinity
+  #   is an error, not a zero-valued coin)
   def value
+    exact(divisor) # raises FloatDomainError for a non-finite Float divisor
     coin.divide(divisor, rounding_policy: rounding_policy)
   end
 
@@ -94,6 +97,7 @@ class WhittakerTech::Midas::Coin::Allocation
   # @param qty [Numeric] the number of units; must be >= 0
   # @return [Coin]
   # @raise [ArgumentError] if `qty` is negative or not Numeric
+  # @raise [FloatDomainError] if `qty` or the divisor is Infinity or NaN
   #
   # @example
   #   alloc = Coin.value(10_000, 'USD').allocate(per: 6)

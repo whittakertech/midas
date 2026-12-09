@@ -18,6 +18,22 @@ RSpec.describe WhittakerTech::Midas::Coin::Allocation do
       end.to raise_error(TypeError)
     end
 
+    it 'rejects a Float zero divisor (0.0 and -0.0)' do
+      [0.0, -0.0].each do |zero|
+        expect do
+          described_class.new(coin:, divisor: zero, rounding_policy: :round)
+        end.to raise_error(TypeError)
+      end
+    end
+
+    it 'rejects NaN and negative Infinity divisors' do
+      [Float::NAN, -Float::INFINITY].each do |bad|
+        expect do
+          described_class.new(coin:, divisor: bad, rounding_policy: :round)
+        end.to raise_error(TypeError)
+      end
+    end
+
     it 'rejects a negative divisor' do
       expect do
         described_class.new(coin:, divisor: -1, rounding_policy: :round)
@@ -177,6 +193,20 @@ RSpec.describe WhittakerTech::Midas::Coin::Allocation do
 
         it 'accepts a Float divisor and Float quantity together' do
           expect(price(10_000, :ceil, divisor: 0.1, qty: 0.07)).to eq(7_000)
+        end
+      end
+
+      describe 'with an Infinity divisor' do
+        let(:allocator) do
+          described_class.new(coin: bulk, divisor: Float::INFINITY, rounding_policy: :round)
+        end
+
+        it 'raises FloatDomainError from #price' do
+          expect { allocator.price(qty: 1) }.to raise_error(FloatDomainError)
+        end
+
+        it 'raises FloatDomainError from #value' do
+          expect { allocator.value }.to raise_error(FloatDomainError)
         end
       end
 

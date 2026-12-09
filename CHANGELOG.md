@@ -27,7 +27,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   priced inexact quantities may see different totals. Computed with `Rational`,
   so `:bankers` ties are exact. Float `qty`/divisors are converted via their
   decimal string (`0.1` is one tenth), so `:floor`/`:ceil` do not tip over a
-  boundary on binary-float error.
+  boundary on binary-float error. A zero divisor (`0` or `0.0`) is rejected at
+  construction (`TypeError`); an Infinity divisor raises `FloatDomainError` from
+  `#price` and `#value` (`#value` used to return a zero-valued coin).
 
 ## [0.5.0] - 2026-08-22
 
