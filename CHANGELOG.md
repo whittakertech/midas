@@ -6,10 +6,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [Unreleased]
+## [0.5.1] - 2026-12-09
 
 ### Fixed
 
+- `RenameWtMidasCoinsToMidasCoins` (20260219150000) no longer fails on a fresh
+  install. It now runs only when the legacy `wt_midas_coins` table exists (and
+  renames each legacy index only if present); on a new app, where
+  `CreateMidasCoins` already builds `midas_coins`, it is a no-op. `down` is a
+  no-op. Added a migration-replay spec (`spec/db/migration_replay_spec.rb`)
+  that runs the engine migrations from an empty database on every CI cell, and
+  against PostgreSQL when `MIDAS_REPLAY_DATABASE_URL` is set.
 - `Coin::Allocation#price` now applies `rounding_policy` to the exact quotient.
   It previously divided Integer by Integer, which floored before the policy ran,
   so `:round`, `:ceil` and `:bankers` were no-ops whenever the division was
