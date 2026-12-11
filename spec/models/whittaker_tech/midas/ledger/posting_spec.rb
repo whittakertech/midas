@@ -4,7 +4,7 @@ require 'rails_helper'
 
 RSpec.describe WhittakerTech::Midas::Ledger::Posting do
   let(:customer) { TestCustomer.create! }
-  let(:asset) { WhittakerTech::Midas::Ledger::Account.create!(owner: customer, kind: :asset, currency_code: 'USD') }
+  let(:asset) { WhittakerTech::Midas::Ledger::Account.create!(owner: customer, owner_role: 'wallet', kind: :asset, currency_code: 'USD') }
   let(:revenue) { WhittakerTech::Midas::Ledger::Account.create!(kind: :revenue, slug: 'revenue', currency_code: 'USD') }
   let(:entry) do
     WhittakerTech::Midas::Ledger::Entry.record!(
@@ -19,7 +19,8 @@ RSpec.describe WhittakerTech::Midas::Ledger::Posting do
 
   describe 'validations' do
     it 'rejects an account whose currency differs from the entry, before finalization' do
-      eur_account = WhittakerTech::Midas::Ledger::Account.create!(owner: customer, kind: :asset, currency_code: 'EUR')
+      eur_account = WhittakerTech::Midas::Ledger::Account.create!(owner: customer, owner_role: 'wallet', kind: :asset,
+                                                                  currency_code: 'EUR')
       unfinalized_entry = WhittakerTech::Midas::Ledger::Entry.create!(currency_code: 'USD', occurred_at: Time.current)
 
       posting = unfinalized_entry.postings.build(account: eur_account, direction: :debit, occurred_at: Time.current)

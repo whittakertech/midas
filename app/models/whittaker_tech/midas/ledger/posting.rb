@@ -42,10 +42,8 @@ class WhittakerTech::Midas::Ledger::Posting < WhittakerTech::Midas::ApplicationR
   if ActiveRecord::VERSION::STRING >= '7.1'
     enum :direction, DIRECTIONS, validate: true
   else
-    # rubocop:disable Rails/EnumSyntax -- the positional form this cop wants
     # is exactly what Rails 6.1 lacks; that is why this branch exists.
     enum direction: DIRECTIONS
-    # rubocop:enable Rails/EnumSyntax
   end
 
   validates :occurred_at, presence: true

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_07_13_000004) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_000000) do
   create_table "midas_coins", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "currency_code", limit: 3, null: false
@@ -37,10 +37,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_13_000004) do
     t.string "kind", null: false
     t.string "name"
     t.integer "owner_id"
+    t.string "owner_role", limit: 64
     t.string "owner_type"
     t.string "slug", limit: 64
     t.datetime "updated_at", null: false
-    t.index ["owner_type", "owner_id", "kind", "currency_code"], name: "index_ledger_accounts_on_owner_kind_currency", unique: true
+    t.index ["owner_type", "owner_id", "owner_role", "currency_code"], name: "index_ledger_accounts_on_owner_role_currency", unique: true
     t.index ["owner_type", "owner_id"], name: "index_midas_ledger_accounts_on_owner"
     t.index ["slug", "currency_code"], name: "index_ledger_accounts_on_slug_currency_when_system", unique: true, where: "owner_id IS NULL"
   end

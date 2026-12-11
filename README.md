@@ -292,13 +292,40 @@ Customer):
 
 ```ruby
 revenue  = WhittakerTech::Midas::Ledger::Account.create!(kind: :revenue, slug: 'revenue', currency_code: 'USD')
-customer = WhittakerTech::Midas::Ledger::Account.create!(kind: :asset, owner: current_customer, currency_code: 'USD')
+customer = WhittakerTech::Midas::Ledger::Account.create!(
+  kind: :asset, owner: current_customer, owner_role: 'wallet', currency_code: 'USD'
+)
 
 # Per-currency suspense account, for posting out-of-order events against
 suspense = WhittakerTech::Midas::Ledger::Account.suspense_for('USD')
 ```
 
 `kind` is one of `asset`, `liability`, `equity`, `revenue`, `expense`, `suspense`.
+
+Owned accounts carry a required, immutable **role** (`owner_role`), and are unique per
+`(owner, role, currency)`. That lets one owner hold several accounts of the same kind and
+currency, e.g. a customer's `print_credit` and `gift_card` balances. System accounts carry no role.
+
+Declare roles on the host with `Accountable`, the way `Bankable` declares coins:
+
+```ruby
+class Customer < ApplicationRecord
+  include WhittakerTech::Midas::Accountable
+
+  has_account :print_credit, kind: :liability
+  has_account :gift_card,    kind: :liability
+end
+
+customer.gift_card_account('USD')   # find-or-create the USD gift_card account
+customer.gift_card_accounts         # every currency's gift_card account
+customer.gift_card_account('USD').balance
+```
+
+> **Upgrading to 0.6.0 (breaking):** owned accounts are now unique per role, not per kind, and
+> `owner_role` is required on owned accounts. Run the new migration
+> (`bin/rails railties:install:migrations FROM=whittaker_tech_midas`, then `db:migrate`); it adds
+> `owner_role` and backfills it from `kind` for existing owned rows, so existing accounts keep
+> working. Code that creates owned accounts by hand must now pass `owner_role:`. Requires `poly ~> 1.4`.
 
 ### Recording a balanced entry
 

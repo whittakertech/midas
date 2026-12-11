@@ -4,7 +4,7 @@ require 'rails_helper'
 
 RSpec.describe WhittakerTech::Midas::Ledger::Entry do
   let(:customer) { TestCustomer.create! }
-  let(:asset) { WhittakerTech::Midas::Ledger::Account.create!(owner: customer, kind: :asset, currency_code: 'USD') }
+  let(:asset) { WhittakerTech::Midas::Ledger::Account.create!(owner: customer, owner_role: 'wallet', kind: :asset, currency_code: 'USD') }
   let(:revenue) { WhittakerTech::Midas::Ledger::Account.create!(kind: :revenue, slug: 'revenue', currency_code: 'USD') }
 
   describe '.record!' do
@@ -69,7 +69,8 @@ RSpec.describe WhittakerTech::Midas::Ledger::Entry do
     end
 
     it 'rejects postings in a currency different from the entry' do
-      eur_account = WhittakerTech::Midas::Ledger::Account.create!(owner: customer, kind: :asset, currency_code: 'EUR')
+      eur_account = WhittakerTech::Midas::Ledger::Account.create!(owner: customer, owner_role: 'wallet', kind: :asset,
+                                                                  currency_code: 'EUR')
 
       expect do
         described_class.record!(
@@ -84,7 +85,8 @@ RSpec.describe WhittakerTech::Midas::Ledger::Entry do
     end
 
     it 'rejects an account whose own currency does not match the entry' do
-      eur_account = WhittakerTech::Midas::Ledger::Account.create!(owner: customer, kind: :asset, currency_code: 'EUR')
+      eur_account = WhittakerTech::Midas::Ledger::Account.create!(owner: customer, owner_role: 'wallet', kind: :asset,
+                                                                  currency_code: 'EUR')
 
       expect do
         described_class.record!(

@@ -14,12 +14,16 @@
 # @since 0.4.0
 class WhittakerTech::Midas::Ledger::Account < WhittakerTech::Midas::ApplicationRecord
   include Poly::Joins
+  include Poly::Role
 
   self.table_name = WhittakerTech::Midas.table_name('ledger_accounts')
 
   # nil owner => a system-level account (suspense, platform revenue, ...).
   # present owner => a per-resource account (Customer, Organization, ...).
   belongs_to :owner, polymorphic: true, optional: true
+
+  # Owned accounts carry a required, immutable role; system accounts none.
+  poly_role :owner, immutable: true, if: :owned?
 
   has_many :postings,
            class_name: 'WhittakerTech::Midas::Ledger::Posting',
@@ -44,10 +48,8 @@ class WhittakerTech::Midas::Ledger::Account < WhittakerTech::Midas::ApplicationR
   if ActiveRecord::VERSION::STRING >= '7.1'
     enum :kind, KINDS, validate: true
   else
-    # rubocop:disable Rails/EnumSyntax -- the positional form this cop wants
     # is exactly what Rails 6.1 lacks; that is why this branch exists.
     enum kind: KINDS
-    # rubocop:enable Rails/EnumSyntax
   end
 
   before_validation :normalize_currency_code
@@ -60,8 +62,13 @@ class WhittakerTech::Midas::Ledger::Account < WhittakerTech::Midas::ApplicationR
   # index on (slug, currency_code) WHERE owner_id IS NULL.
   validates :slug, uniqueness: { scope: :currency_code },
                    if: -> { owner_type.nil? }
-  validates :kind, uniqueness: { scope: %i[owner_type owner_id currency_code] },
-                   if: -> { owner_type.present? }
+  validates :owner_role, absence: true, unless: :owned?
+  # Owned accounts are disambiguated by role, not kind — one owner can hold a
+  # `print_credit` and a `gift_card` account of the same kind and currency.
+  # Matches the DB unique index on (owner_type, owner_id, owner_role,
+  # currency_code).
+  validates :owner_role, uniqueness: { scope: %i[owner_type owner_id currency_code] },
+                         if: :owned?
 
   class << self
     # Finds or creates the singleton suspense account for a given currency.
@@ -104,6 +111,11 @@ class WhittakerTech::Midas::Ledger::Account < WhittakerTech::Midas::ApplicationR
     entry_class = WhittakerTech::Midas::Ledger::Entry
     finalized = postings.joins(:entry).merge(entry_class.where.not(finalized_at: nil))
     finalized.debit.sum(:currency_minor) - finalized.credit.sum(:currency_minor)
+  end
+
+  # @return [Boolean] true for an owned account, false for a system account
+  def owned?
+    owner_type.present?
   end
 
   private
