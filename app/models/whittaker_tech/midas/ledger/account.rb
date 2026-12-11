@@ -48,8 +48,10 @@ class WhittakerTech::Midas::Ledger::Account < WhittakerTech::Midas::ApplicationR
   if ActiveRecord::VERSION::STRING >= '7.1'
     enum :kind, KINDS, validate: true
   else
+    # rubocop:disable Rails/EnumSyntax -- the positional form this cop wants
     # is exactly what Rails 6.1 lacks; that is why this branch exists.
     enum kind: KINDS
+    # rubocop:enable Rails/EnumSyntax
   end
 
   before_validation :normalize_currency_code
