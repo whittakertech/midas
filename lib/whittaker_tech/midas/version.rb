@@ -5,6 +5,6 @@
 module WhittakerTech; end
 
 module WhittakerTech::Midas
-  VERSION = '0.5.0'.freeze
+  VERSION = '0.5.1'.freeze
 end
 # rubocop:enable Style/OneClassPerFile
