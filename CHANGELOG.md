@@ -6,7 +6,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [Unreleased]
+## [0.5.1] - 2026-12-09
 
 ### Fixed
 
@@ -17,6 +17,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   no-op. Added a migration-replay spec (`spec/db/migration_replay_spec.rb`)
   that runs the engine migrations from an empty database on every CI cell, and
   against PostgreSQL when `MIDAS_REPLAY_DATABASE_URL` is set.
+- `Coin::Allocation#price` now applies `rounding_policy` to the exact quotient.
+  It previously divided Integer by Integer, which floored before the policy ran,
+  so `:round`, `:ceil` and `:bankers` were no-ops whenever the division was
+  inexact. **Behaviour change: results differ for inexact divisions** (for
+  example `Coin.value(10_000, 'USD').allocate(per: 6, rounding_policy: :ceil).price(qty: 2)`
+  is now $33.34, not $33.33, and `price(qty: 1)` now equals `value`). Exact
+  divisions and `:floor` are unchanged. Downstream callers (e.g. billing) that
+  priced inexact quantities may see different totals. Computed with `Rational`,
+  so `:bankers` ties are exact. Float `qty`/divisors are converted via their
+  decimal string (`0.1` is one tenth), so `:floor`/`:ceil` do not tip over a
+  boundary on binary-float error. A zero divisor (`0` or `0.0`) is rejected at
+  construction (`TypeError`); an Infinity divisor raises `FloatDomainError` from
+  `#price` and `#value` (`#value` used to return a zero-valued coin).
 
 ## [0.5.0] - 2026-08-22
 

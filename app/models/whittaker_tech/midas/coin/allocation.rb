@@ -77,19 +77,27 @@ class WhittakerTech::Midas::Coin::Allocation
   # The result is still a `Coin` — payable money representing a single unit.
   #
   # @return [Coin]
+  # @raise [FloatDomainError] if the divisor is Infinity (dividing by Infinity
+  #   is an error, not a zero-valued coin)
   def value
+    exact(divisor) # raises FloatDomainError for a non-finite Float divisor
     coin.divide(divisor, rounding_policy: rounding_policy)
   end
 
   # Returns the total price for a given quantity of units.
   #
-  # Uses `(total_minor * qty) / divisor` rounded via `#rounding_policy`.
+  # Uses `(total_minor * qty) / divisor`, computed as an exact Rational (Float
+  # inputs are read as their decimal value, so `0.1` is one tenth, not its
+  # binary approximation) and
+  # then rounded via `#rounding_policy` (so the policy applies to inexact
+  # divisions instead of an integer floor running first).
   # Equivalent to `qty` units at the per-unit rate, but computed from the
   # original total to minimise accumulated rounding error.
   #
   # @param qty [Numeric] the number of units; must be >= 0
   # @return [Coin]
   # @raise [ArgumentError] if `qty` is negative or not Numeric
+  # @raise [FloatDomainError] if `qty` or the divisor is Infinity or NaN
   #
   # @example
   #   alloc = Coin.value(10_000, 'USD').allocate(per: 6)
@@ -98,7 +106,7 @@ class WhittakerTech::Midas::Coin::Allocation
     raise ArgumentError unless qty.is_a?(Numeric) && qty >= 0
 
     WhittakerTech::Midas::Coin.value(
-      round((coin.currency_minor * qty) / divisor),
+      round(Rational(coin.currency_minor) * exact(qty) / exact(divisor)),
       coin.currency_code
     ).freeze
   end
@@ -110,6 +118,16 @@ class WhittakerTech::Midas::Coin::Allocation
   end
 
   private
+
+  # Converts a Numeric to an exact Rational. Floats go through their shortest
+  # decimal string (`0.1` => 1/10) rather than `Float#to_r`, which is the exact
+  # binary expansion and mis-rounds decimal inputs such as 0.1 or 0.07.
+  # NaN and Infinity raise FloatDomainError.
+  # @param number [Numeric]
+  # @return [Rational]
+  def exact(number)
+    number.is_a?(Float) ? BigDecimal(number.to_s).to_r : number.to_r
+  end
 
   # Applies the configured `#rounding_policy` to a raw Numeric amount and
   # returns an Integer suitable for Coin construction.
