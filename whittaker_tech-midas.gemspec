@@ -32,7 +32,7 @@ Gem::Specification.new do |spec|
   end
 
   spec.add_dependency 'money', '~> 6.19.0'
-  spec.add_dependency 'poly', '~> 1.3'
+  spec.add_dependency 'poly', '~> 1.4'
   spec.add_dependency 'rails', '>= 6.1'
 
   spec.add_development_dependency 'factory_bot_rails', '~> 6.4'
