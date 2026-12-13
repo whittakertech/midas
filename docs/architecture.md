@@ -89,7 +89,7 @@ WhittakerTech::Midas
 ├── Bankable                     ← concern: has_coin / has_coins DSL
 │
 ├── Ledger                       ← additive double-entry bookkeeping (0.4.0+)
-│   ├── Ledger::Account          ← chart-of-accounts entry (system or owned)
+│   ├── Ledger::Account          ← chart-of-accounts entry (system, or owned and role-scoped)
 │   ├── Ledger::Entry            ← balanced transaction; .record! is the sole write path
 │   └── Ledger::Posting          ← one debit/credit line (Bankable host for its amount)
 │
@@ -325,9 +325,16 @@ Ledger::Account  ──has_many──▶  Ledger::Posting  ◀──belongs_to�
 
 Either a **system account** (no `owner` — a per-currency singleton like suspense or revenue,
 disambiguated by `slug`) or an **owned account** (polymorphic `owner`, e.g. a Customer).
-Uniqueness is scoped to `(owner_type, owner_id, kind, currency_code)` for owned accounts, or
-`(slug, currency_code)` for system accounts — matching a DB-level unique index (partial, `WHERE
-owner_id IS NULL`, for the system-account case).
+Owned accounts carry a required, immutable `owner_role` (`Poly::Role`; since 0.6.0) and are unique
+per `(owner_type, owner_id, owner_role, currency_code)`, so an owner can hold several accounts of
+the same kind and currency, e.g. `print_credit` and `gift_card`. System accounts carry no role and
+are unique per `(slug, currency_code)`. Both match DB-level unique indexes (the system one is
+partial, `WHERE owner_id IS NULL`). Before 0.6.0 owned accounts were unique per `kind` instead.
+
+Hosts declare roles with the `Accountable` concern, mirroring `Bankable`:
+`has_account :gift_card, kind: :liability` defines `gift_card_accounts` (role-scoped has_many) and
+`gift_card_account(currency_code)`, a find-or-create accessor with the same bounded
+`RecordNotUnique` retry as `suspense_for`.
 
 `kind`: `asset`, `liability`, `equity`, `revenue`, `expense`, `suspense`.
 

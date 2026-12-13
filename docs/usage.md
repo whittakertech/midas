@@ -323,7 +323,9 @@ needs a full, audited double-entry trail rather than a simple stored value.
 ```ruby
 # Accounts: system (no owner, disambiguated by slug) or owned (polymorphic owner)
 revenue  = WhittakerTech::Midas::Ledger::Account.create!(kind: :revenue, slug: 'revenue', currency_code: 'USD')
-customer = WhittakerTech::Midas::Ledger::Account.create!(kind: :asset, owner: current_customer, currency_code: 'USD')
+customer = WhittakerTech::Midas::Ledger::Account.create!(
+  kind: :asset, owner: current_customer, owner_role: 'wallet', currency_code: 'USD'
+)
 
 # Entry.record! is the ONLY sanctioned way to build a balanced entry
 WhittakerTech::Midas::Ledger::Entry.record!(
@@ -347,6 +349,34 @@ raises `WhittakerTech::Midas::Ledger::UnbalancedEntryError`.
 For out-of-order external events (a refund webhook arriving before its charge), post against
 `Ledger::Account.suspense_for(currency_code)` and reclassify later with a second balanced entry —
 never by mutating the original.
+
+### Role-based ownership (0.6.0+)
+
+An owned account carries a required, immutable `owner_role` and is unique per
+`(owner, owner_role, currency)`, so one owner can hold several accounts of the same kind and
+currency. Declare them on the host with `Accountable`:
+
+```ruby
+class Customer < ApplicationRecord
+  include WhittakerTech::Midas::Accountable
+
+  has_account :print_credit, kind: :liability
+  has_account :gift_card,    kind: :liability
+end
+
+customer.gift_card_account('USD')    # find-or-create (bounded retry on a concurrent create)
+customer.gift_card_accounts          # the gift_card account in every currency
+customer.midas_ledger_accounts       # all of the owner's accounts, any role
+```
+
+The role is the declared name, normalized by `Poly::Role` (lowercase letters, digits,
+underscores; at most 64). It cannot be changed once set. System accounts take no role.
+
+**Breaking in 0.6.0:** uniqueness for owned accounts moved from `(owner, kind, currency)` to
+`(owner, owner_role, currency)`, and `owner_role` is required on owned accounts. The migration
+backfills `owner_role` from `kind`, so existing rows keep working; direct `Account.create!` calls
+for owned accounts must pass `owner_role:`. Rolling the migration back fails if an owner holds two
+accounts of one kind and currency under different roles.
 
 See [Architecture](../architecture/#ledger--additive-double-entry-bookkeeping-040-phase-1) for the
 full design (why `record!` is the only write path, why amounts are denormalized onto Posting,

@@ -6,6 +6,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [0.6.0] - 2026-12-11
+
+### Changed
+
+- **BREAKING: owned ledger accounts are now unique per role, not per kind.**
+  `Ledger::Account` gains `owner_role` (string, limit 64): required and
+  immutable on owned accounts (`Poly::Role`, `poly_role :owner, immutable:
+  true, if: :owned?`), absent on system accounts. The `kind` uniqueness
+  validation for owned accounts is replaced by `owner_role` uniqueness scoped to
+  `(owner_type, owner_id, currency_code)`, and the database index
+  `index_ledger_accounts_on_owner_kind_currency` is replaced by a unique index
+  on `(owner_type, owner_id, owner_role, currency_code)`. System accounts keep
+  their slug rules and the partial `(slug, currency_code)` index. One owner can
+  now hold several accounts of the same kind and currency, told apart by role
+  (e.g. `print_credit` and `gift_card`). **Upgrade:** install and run the new
+  migration; it backfills `owner_role = kind` for existing owned rows, so they
+  stay unique and valid. Code that creates owned accounts directly must pass
+  `owner_role:`. Rolling the migration back fails if an owner holds two accounts
+  of one kind and currency under different roles.
+- Requires `poly ~> 1.4` (was `~> 1.3`), for `poly_role`'s new `if:` option.
+
+### Added
+
+- `WhittakerTech::Midas::Accountable` host concern, mirroring `Bankable`:
+  `has_account :name, kind:` defines a role-scoped `name_accounts` association
+  and a find-or-create `name_account(currency_code)` accessor with the same
+  bounded `RecordNotUnique` retry `Account.suspense_for` uses. Including it adds
+  `midas_ledger_accounts` (`dependent: :restrict_with_error`).
+- `Ledger::Account#owned?`.
+- Needed by hellodancerrails, for a gift card balance alongside print credit
+  on one customer.
+
 ## [0.5.1] - 2026-12-09
 
 ### Fixed
